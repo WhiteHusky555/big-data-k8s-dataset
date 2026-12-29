@@ -1,0 +1,15 @@
+.venv/
+**/__pycache
+*.pyc
+
+/data/
+
+**/airflow/logs/
+**/airflow/volumes/
+**/airflow/plugins/__pycache__/
+
+**/kafka/fs/volumes/
+
+**/clickhouse/fs/volumes/*/db/
+**/clickhouse/fs/volumes/*/log/
+**/clickhouse/fs/volumes/*/clickhouse/
