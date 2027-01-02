@@ -4,12 +4,16 @@ from airflow import DAG
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.providers.apache.kafka.operators.consume import ConsumeFromTopicOperator
 from airflow.providers.apache.kafka.sensors.kafka import AwaitMessageSensor
+from airflow.decorators import task
+from airflow.models import DagRun
+from airflow.utils.state import DagRunState
 
 from k8s_callbacks import default_args
 
 
 KAFKA_CONN_ID = "kafka_default"
 TOPIC_NAME = "k8s_stream"
+ETL_DAG_ID = "k8s_incremental_etl_dag"
 
 with DAG(
     dag_id="k8s_kafka_watcher_dag",
@@ -44,12 +48,18 @@ with DAG(
         poll_timeout=10,
     )
 
+    @task.short_circuit()
+    def check_etl_queue():
+        queued_runs = DagRun.find(
+            dag_id=ETL_DAG_ID,
+            state=DagRunState.QUEUED,
+        )
+        return not queued_runs
+
     trigger_incremental_etl_dag = TriggerDagRunOperator(
         task_id="trigger_incremental_etl_dag",
-        trigger_dag_id="k8s_incremental_etl_dag",
-        wait_for_completion=True,
-        deferrable=True,
-        poke_interval=10,
+        trigger_dag_id=ETL_DAG_ID,
+        wait_for_completion=False,
     )
 
-    wait_for_kafka_stream >> consume_microbatch >> trigger_incremental_etl_dag
+    wait_for_kafka_stream >> consume_microbatch >> check_etl_queue() >> trigger_incremental_etl_dag
